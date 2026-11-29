@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace Yireo\HyvaWithoutGraphQl\Test\Unit\ViewModel;
 
 use Magento\Framework\App\DeploymentConfig;
+use Magento\Framework\DataObject;
 use Magento\Framework\View\Element\Template;
 use PHPUnit\Framework\TestCase;
 use Yireo\HyvaWithoutGraphQl\Model\SliderRequestNormalizer;
@@ -56,6 +57,58 @@ class SliderParametersTest extends TestCase
 
         $this->assertSame('crosssell', $parameters['type']);
         $this->assertSame('', $parameters['skus']);
+    }
+
+    public function testRelatedSliderSendsSkuOfBlockProduct(): void
+    {
+        $product = new DataObject(['sku' => '24-MB01']);
+        $parameters = $this->sliderParameters->getRequestParameters($this->createBlock([
+            'type' => 'related',
+            'product' => $product,
+            'product_skus' => '24-MB02',
+        ]));
+
+        $this->assertSame('related', $parameters['type']);
+        $this->assertSame('24-MB01', $parameters['skus']);
+    }
+
+    public function testUpsellSliderWithoutProductSendsNoSkus(): void
+    {
+        $parameters = $this->sliderParameters->getRequestParameters($this->createBlock([
+            'type' => 'upsell',
+            'product_skus' => '24-MB02',
+        ]));
+
+        $this->assertSame('upsell', $parameters['type']);
+        $this->assertSame('', $parameters['skus']);
+    }
+
+    public function testUnknownTypeFallsBackToSkuSlider(): void
+    {
+        $parameters = $this->sliderParameters->getRequestParameters($this->createBlock([
+            'type' => 'bogus',
+            'product_skus' => '24-MB02',
+        ]));
+
+        $this->assertSame('', $parameters['type']);
+        $this->assertSame('24-MB02', $parameters['skus']);
+    }
+
+    public function testAllParametersAreSentAsStrings(): void
+    {
+        $parameters = $this->sliderParameters->getRequestParameters($this->createBlock([
+            'category_ids' => '3,4',
+            'price_from' => '10',
+            'sort_attribute' => 'price',
+            'sort_direction' => 'desc',
+        ]));
+
+        $this->assertSame('3,4', $parameters['category_ids']);
+        $this->assertSame('10', $parameters['price_from']);
+        $this->assertSame('', $parameters['price_to']);
+        $this->assertSame('price', $parameters['sort_attribute']);
+        $this->assertSame('DESC', $parameters['sort_direction']);
+        $this->assertContainsOnly('string', $parameters);
     }
 
     /**
