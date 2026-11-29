@@ -1,0 +1,5 @@
+{
+  "paths": {
+    "@yireo-hyva-without-graphql/*": ["lib/*"]
+  }
+}
