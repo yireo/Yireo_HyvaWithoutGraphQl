@@ -232,6 +232,72 @@ class SliderTest extends AbstractController
     }
 
     /**
+     * @magentoDbIsolation disabled
+     * @magentoDataFixture Magento/Catalog/_files/products_related.php
+     */
+    public function testRelatedTypeReturnsLinkedProducts(): void
+    {
+        $this->assertSame(['simple'], $this->dispatchSigned([
+            'skus' => 'simple_with_cross',
+            'type' => 'related',
+            'page_size' => '4',
+        ]));
+    }
+
+    /**
+     * @magentoDbIsolation disabled
+     * @magentoDataFixture Magento/Catalog/_files/products_related.php
+     */
+    public function testRelatedTypeExcludesSourceProducts(): void
+    {
+        $this->assertSame([], $this->dispatchSigned([
+            'skus' => 'simple_with_cross,simple',
+            'type' => 'related',
+            'page_size' => '4',
+        ]));
+    }
+
+    /**
+     * @magentoDbIsolation disabled
+     * @magentoDataFixture Magento/Catalog/_files/products_upsell.php
+     */
+    public function testUpsellTypeReturnsLinkedProducts(): void
+    {
+        $this->assertSame(['simple'], $this->dispatchSigned([
+            'skus' => 'simple_with_upsell',
+            'type' => 'upsell',
+            'page_size' => '4',
+        ]));
+    }
+
+    /**
+     * @magentoDbIsolation disabled
+     * @magentoDataFixture Magento/Catalog/_files/products_related.php
+     */
+    public function testUnknownSourceSkuReturnsNoLinkedProducts(): void
+    {
+        $this->assertSame([], $this->dispatchSigned([
+            'skus' => 'does-not-exist',
+            'type' => 'related',
+            'page_size' => '4',
+        ]));
+    }
+
+    /**
+     * @magentoConfigFixture default_store yireo_hyva_without_graph_ql/settings/enabled 0
+     */
+    public function testDisabledModuleReturnsNotFound(): void
+    {
+        $params = ['skus' => 'simple', 'page_size' => '4'];
+        $params['sig'] = $this->sign($params);
+        $this->dispatchSlider($params);
+
+        /** @var HttpResponse $response */
+        $response = $this->getResponse();
+        $this->assertSame(404, $response->getHttpResponseCode());
+    }
+
+    /**
      * @param array<string, string> $params
      * @return string[]
      */

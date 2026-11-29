@@ -7,6 +7,7 @@ use Magento\Catalog\Api\ProductRepositoryInterface;
 use Magento\Catalog\Model\Product\Action as ProductAction;
 use Magento\Catalog\Model\Product\Attribute\Source\Status;
 use Magento\Catalog\Model\Product\Visibility;
+use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\ResourceConnection;
 use Magento\Framework\App\Response\Http as HttpResponse;
@@ -182,6 +183,63 @@ class SaveTest extends AbstractController
         $this->assertNotEmpty($review->getId());
         $this->assertSame((int)Review::STATUS_PENDING, (int)$review->getStatusId());
         $this->assertSame('Solid product', $review->getTitle());
+    }
+
+    /**
+     * @magentoDataFixture Magento/Catalog/_files/product_simple.php
+     * @magentoDbIsolation enabled
+     * @magentoConfigFixture default_store catalog/review/active 1
+     * @magentoConfigFixture default_store catalog/review/allow_guest 0
+     */
+    public function testGuestIsRejectedWhenGuestReviewsAreNotAllowed(): void
+    {
+        $before = $this->countReviews();
+
+        $this->postReview($this->getReviewData());
+
+        $this->assertErrorResponse(400, 'Only registered users can write reviews.');
+        $this->assertSame($before, $this->countReviews());
+    }
+
+    /**
+     * @magentoDataFixture Magento/Customer/_files/customer.php
+     * @magentoDataFixture Magento/Catalog/_files/product_simple.php
+     * @magentoDbIsolation enabled
+     * @magentoConfigFixture default_store catalog/review/active 1
+     * @magentoConfigFixture default_store catalog/review/allow_guest 0
+     */
+    public function testSignedInCustomerReviewIsLinkedToCustomer(): void
+    {
+        $customerSession = Bootstrap::getObjectManager()->get(CustomerSession::class);
+        $customerSession->setCustomerId(1);
+
+        try {
+            $this->postReview($this->getReviewData());
+        } finally {
+            $customerSession->setCustomerId(null);
+        }
+
+        $this->assertSame(200, $this->getHttpResponse()->getHttpResponseCode());
+
+        $review = $this->getReviewByNickname('Integration Tester');
+        $this->assertNotEmpty($review->getId());
+        $this->assertSame(1, (int)$review->getCustomerId());
+        $this->assertSame((int)Review::STATUS_PENDING, (int)$review->getStatusId());
+    }
+
+    /**
+     * @magentoDataFixture Magento/Catalog/_files/product_simple.php
+     * @magentoConfigFixture default_store yireo_hyva_without_graph_ql/settings/enabled 0
+     */
+    public function testDisabledModuleReturnsNotFound(): void
+    {
+        $reviewSaver = $this->createMock(ReviewSaver::class);
+        $reviewSaver->expects($this->never())->method('save');
+        $this->_objectManager->addSharedInstance($reviewSaver, ReviewSaver::class);
+
+        $this->postReview($this->getReviewData());
+
+        $this->assertErrorResponse(404, 'Not available.');
     }
 
     /**
