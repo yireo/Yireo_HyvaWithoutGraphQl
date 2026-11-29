@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 namespace Yireo\HyvaWithoutGraphQl\Test\Integration\Controller\Reviews;
 
+use Magento\Customer\Api\CustomerRepositoryInterface;
+use Magento\Customer\Api\Data\CustomerInterfaceFactory;
 use Magento\Customer\Model\Session as CustomerSession;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\Response\Http as HttpResponse;
@@ -115,7 +117,15 @@ class CustomerTest extends AbstractController
      */
     public function testReviewsOfOtherCustomersAreNotReturned(): void
     {
-        Bootstrap::getObjectManager()->get(CustomerSession::class)->setCustomerId(999);
+        $objectManager = Bootstrap::getObjectManager();
+        $otherCustomer = $objectManager->create(CustomerInterfaceFactory::class)->create();
+        $otherCustomer->setWebsiteId(1);
+        $otherCustomer->setEmail('other-reviewer@example.com');
+        $otherCustomer->setFirstname('Other');
+        $otherCustomer->setLastname('Reviewer');
+        $otherCustomer = $objectManager->get(CustomerRepositoryInterface::class)->save($otherCustomer);
+
+        $objectManager->get(CustomerSession::class)->setCustomerId((int)$otherCustomer->getId());
 
         /** @var HttpRequest $request */
         $request = $this->getRequest();
