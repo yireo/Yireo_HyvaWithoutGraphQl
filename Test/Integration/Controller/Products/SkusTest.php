@@ -4,8 +4,17 @@ declare(strict_types=1);
 namespace Yireo\HyvaWithoutGraphQl\Test\Integration\Controller\Products;
 
 use Laminas\Http\Header\HeaderInterface;
+use Magento\Catalog\Api\Data\ProductInterface;
+use Magento\Catalog\Api\Data\ProductInterfaceFactory;
+use Magento\Catalog\Api\ProductRepositoryInterface;
+use Magento\Catalog\Model\Product;
+use Magento\Catalog\Model\Product\Attribute\Source\Status;
+use Magento\Catalog\Model\Product\Type;
+use Magento\Catalog\Model\Product\Visibility;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\Response\Http as HttpResponse;
+use Magento\Framework\Registry;
+use Magento\TestFramework\Helper\Bootstrap;
 use Magento\TestFramework\TestCase\AbstractController;
 
 /**
@@ -13,6 +22,8 @@ use Magento\TestFramework\TestCase\AbstractController;
  */
 class SkusTest extends AbstractController
 {
+    private const SKU_WITHOUT_CATEGORY = 'hwg-product-without-category';
+
     /**
      * The price index is only updated after a committed transaction, so DB isolation is disabled.
      *
@@ -44,6 +55,56 @@ class SkusTest extends AbstractController
         $this->assertArrayHasKey('label', $item['small_image']);
         $this->assertArrayHasKey('value', $item['price_range']['minimum_price']['regular_price']);
         $this->assertArrayHasKey('currency', $item['price_range']['minimum_price']['final_price']);
+    }
+
+    /**
+     * The GraphQL products query also returns visible products that are not assigned to any category.
+     *
+     * @magentoDbIsolation disabled
+     */
+    public function testProductWithoutCategoryIsReturned(): void
+    {
+        $productRepository = Bootstrap::getObjectManager()->get(ProductRepositoryInterface::class);
+        $product = $this->createProductWithoutCategory();
+
+        try {
+            /** @var HttpRequest $request */
+            $request = $this->getRequest();
+            $request->setMethod(HttpRequest::METHOD_GET);
+            $request->setParams(['skus' => self::SKU_WITHOUT_CATEGORY]);
+            $this->dispatch('hyva-without-graphql/products/skus');
+
+            /** @var HttpResponse $response */
+            $response = $this->getResponse();
+            $data = json_decode($response->getBody(), true);
+            $this->assertSame([self::SKU_WITHOUT_CATEGORY], array_column($data['items'], 'sku'));
+        } finally {
+            $registry = Bootstrap::getObjectManager()->get(Registry::class);
+            $registry->unregister('isSecureArea');
+            $registry->register('isSecureArea', true);
+            $productRepository->delete($product);
+            $registry->unregister('isSecureArea');
+        }
+    }
+
+    private function createProductWithoutCategory(): ProductInterface
+    {
+        $objectManager = Bootstrap::getObjectManager();
+
+        /** @var Product $product */
+        $product = $objectManager->create(ProductInterfaceFactory::class)->create();
+        $product->setTypeId(Type::TYPE_SIMPLE)
+            ->setAttributeSetId($product->getDefaultAttributeSetId())
+            ->setWebsiteIds([1])
+            ->setSku(self::SKU_WITHOUT_CATEGORY)
+            ->setName('Product Without Category')
+            ->setUrlKey('hwg-product-without-category')
+            ->setPrice(10)
+            ->setVisibility(Visibility::VISIBILITY_BOTH)
+            ->setStatus(Status::STATUS_ENABLED)
+            ->setStockData(['use_config_manage_stock' => 1, 'qty' => 100, 'is_in_stock' => 1]);
+
+        return $objectManager->get(ProductRepositoryInterface::class)->save($product);
     }
 
     /**
