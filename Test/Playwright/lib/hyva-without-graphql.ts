@@ -95,12 +95,12 @@ export async function loginCustomer(page: Page, theme: string) {
     await configure(page, theme, {customer: {email: customer.email, password: customer.password}});
 
     await page.goto('/customer/account/login/');
-    const form = page.locator('form#login-form, form#customer-login-form').first();
-    await form.locator('[name="login[username]"]').fill(customer.email);
-    await form.locator('[name="login[password]"]').fill(customer.password);
+    const main = page.locator('main');
+    await main.locator('input[name="login[username]"]:visible').fill(customer.email);
+    await main.locator('input[name="login[password]"]:visible').fill(customer.password);
     await Promise.all([
         page.waitForURL(/\/customer\/account\/?(index\/?)?$/),
-        form.locator('button[type="submit"]').first().click(),
+        main.locator('button[name="send"]:visible').click(),
     ]);
 }
 
