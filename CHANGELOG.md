@@ -6,6 +6,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1] - 03 December 2026
+### Changed
+- The security advisory for the issues fixed in 0.1.0 now lists its GitHub identifier, GHSA-327f-8vf2-2c8w.
+
 ## [0.1.0] - 26 November 2026
 ### Added
 - Slider requests are now signed with an HMAC derived from the deployment crypt key; missing or invalid signatures are rejected with a 403 (flush the caches after upgrading so cached slider markup carries a signature).
